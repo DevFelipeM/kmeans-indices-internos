@@ -1,0 +1,906 @@
+\documentclass[a4paper,12pt]{article}
+
+% ---------------------------------------------------------------------
+% PACOTES
+% ---------------------------------------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[brazilian]{babel}
+\usepackage{times}
+\usepackage[a4paper,top=3.5cm,left=3cm,right=3cm,bottom=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{indentfirst}
+\usepackage{titlesec}
+\usepackage[bf,sf,footnotesize,indent]{caption}
+\usepackage{microtype}
+\usepackage{multirow}
+\setlength{\emergencystretch}{3em}
+
+% ---------------------------------------------------------------------
+% ESPACAMENTO DE PARAGRAFO (igual ao padrao SBC)
+% ---------------------------------------------------------------------
+\setlength{\parindent}{1.27cm}
+\setlength{\parskip}{6pt}
+\flushbottom
+
+% ---------------------------------------------------------------------
+% FORMATO DE SECOES: 13pt negrito (secao), 12pt negrito (subsecao),
+% numero seguido de PONTO (ex.: "1. Introdução"), como no .sty oficial.
+% ---------------------------------------------------------------------
+\titleformat{\section}{\fontsize{13}{15}\bfseries}{\thesection.}{1em}{}
+\titleformat{\subsection}{\fontsize{12}{14}\bfseries}{\thesubsection.}{1em}{}
+\titleformat{\subsubsection}{\fontsize{12}{14}\bfseries\itshape}{\thesubsubsection.}{1em}{}
+\titlespacing*{\section}{0pt}{12pt}{6pt}
+\titlespacing*{\subsection}{0pt}{10pt}{4pt}
+
+% Legendas: tabela acima, figura abaixo; fonte sem serifa, 10pt (footnotesize),
+% negrito, separador "." (nao ":"), recuo de 0,8cm quando ocupar mais de 1 linha
+% — exatamente como definido em sbc-template.sty.
+\renewcommand{\captionfont}{\sffamily\footnotesize\bfseries}
+\setlength{\captionmargin}{0.8cm}
+\captionsetup{labelsep=period}
+
+% ---------------------------------------------------------------------
+% AMBIENTES RESUMO / ABSTRACT — recuo simetrico de 0,8cm e corpo em
+% itálico, reproduzindo \newenvironment{resumo}/\abstract do .sty oficial.
+% ---------------------------------------------------------------------
+\newenvironment{resumo}{%
+  \list{}{\advance\topsep by6pt\relax
+    \leftmargin=0.8cm
+    \labelwidth=0pt
+    \listparindent=0pt
+    \itemindent\listparindent
+    \rightmargin\leftmargin}\item[\hskip\labelsep\bfseries\itshape Resumo.]\itshape}%
+  {\endlist}
+
+\renewenvironment{abstract}{%
+  \list{}{\advance\topsep by6pt\relax
+    \leftmargin=0.8cm
+    \labelwidth=0pt
+    \listparindent=0pt
+    \itemindent\listparindent
+    \rightmargin\leftmargin}\item[\hskip\labelsep\bfseries\itshape Abstract.]\itshape}%
+  {\endlist}
+
+\begin{document}
+\pagestyle{empty}
+
+\begin{center}
+  {\fontsize{16}{20}\selectfont\bfseries Índice de Silhueta, Davies-Bouldin e Calinski-Harabasz: o que Cada um Mede}\\[4pt]
+  {\fontsize{14}{18}\selectfont\bfseries Silhouette, Davies-Bouldin and Calinski-Harabasz Indices: What Each One Measures}\\[12pt]
+
+  {\normalsize\bfseries Felipe Machado Oliveira Moreira$^{1}$, Mario Pinheiro Borges Junior$^{1}$,\\ Pedro Lovatto Zambon$^{1}$, Guilherme Fontes Santos Gonzales$^{1}$,\\ Sergio Roberto Santos Santana$^{1}$}\\[6pt]
+
+  {\normalsize
+    $^{1}$Curso de Ciência da Computação — Universidade Tiradentes (UNIT)\\{}
+    Aracaju, Sergipe -- SE\\{}
+    \footnotesize\texttt{felipe.mmoreira@souunit.com.br}
+  }
+\end{center}
+\vspace{12pt}
+
+\begin{resumo}
+Índices internos de qualidade orientam a escolha do número de grupos na
+ausência de rótulos, mas frequentemente divergem. Este trabalho compara a
+silhueta e os índices de Davies-Bouldin e Calinski-Harabasz no k-means,
+com $k$ de 2 a 8 e 30 repetições, em quatro bases sintéticas e na base
+Wine, tendo o Índice de Rand Ajustado como referência. Os índices
+concordaram e acertaram apenas com grupos compactos e separados. Com
+grupos alongados, desbalanceados ou não convexos, a silhueta foi a mais
+precisa e o Calinski-Harabasz superestimou o número de grupos; com grupos
+esféricos sobrepostos, o Calinski-Harabasz foi o mais robusto. Nas bases
+não esféricas, os três índices avaliaram o k-means melhor que a partição
+verdadeira. Recomenda-se o uso conjunto dos índices, interpretando a
+discordância como indício de violação das hipóteses do k-means.
+\end{resumo}
+\noindent\textbf{Palavras-chave:} agrupamento, índices de validação, silhueta, k-means.
+
+\vspace{6pt}
+
+\begin{abstract}
+Internal validity indices guide the choice of the number of clusters when
+no labels are available, but they often disagree. This work compares the
+silhouette, Davies-Bouldin and Calinski-Harabasz indices for k-means,
+with $k$ from 2 to 8 and 30 runs, on four synthetic datasets and
+on the Wine dataset, using the Adjusted Rand Index as reference. The
+indices agreed and were correct only for compact, well-separated
+clusters. For elongated, imbalanced or non-convex clusters, the
+silhouette was the most accurate and Calinski-Harabasz overestimated the
+number of clusters; for overlapping spherical clusters, Calinski-Harabasz
+was the most robust. On non-spherical datasets, all three indices rated
+k-means above the true partition. We recommend using the indices jointly,
+treating disagreement as a sign of violated k-means assumptions.
+\end{abstract}
+\noindent\textbf{Keywords:} clustering, validity indices, silhouette, k-means.
+
+\vspace{18pt}
+
+\section{Introdução}
+
+Algoritmos de agrupamento como o k-means \cite{macqueen1967} exigem que o
+número de grupos $k$ seja informado antes da execução. Em aplicações
+reais, como a segmentação de clientes ou de alunos, não existe um rótulo
+que diga qual é o $k$ correto, e a escolha costuma ser feita com
+índices internos de qualidade, que avaliam a partição usando apenas os
+próprios dados. Os três índices mais usados, e disponíveis nas
+principais bibliotecas, são a silhueta \cite{rousseeuw1987}, o índice de
+Davies-Bouldin \cite{davies1979} e o índice de Calinski-Harabasz
+\cite{calinski1974}.
+
+Esses índices, contudo, frequentemente divergem: para a mesma base, um
+pode indicar dois grupos, outro quatro e outro oito, sem que fique
+evidente qual deles adotar. Como cada índice combina coesão
+e separação de forma diferente, entender o que cada um mede é
+necessário para interpretar seus resultados e para saber quando nenhum
+deles é confiável.
+
+O objetivo deste trabalho é comparar os três índices em bases com
+grupos conhecidos, identificando em que situações eles concordam, em
+que situações discordam e por quê. Os objetivos específicos são: (i)
+calcular os três índices para o k-means com $k$ de 2 a 8 em quatro bases
+sintéticas com formatos diferentes e em uma base real; (ii) verificar
+qual índice indica o número correto de grupos; (iii) medir a
+correlação de cada índice com uma referência externa, o Índice de Rand
+Ajustado; (iv) medir a sensibilidade de cada índice à sobreposição
+entre grupos; (v) verificar se os índices reconhecem a partição correta
+quando ela não tem formato esférico; (vi) avaliar o custo da silhueta e
+sua estimativa por amostragem; (vii) comparar os índices com o método do
+cotovelo; e (viii) propor uma recomendação de uso conjunto.
+
+A Seção 2 define os índices e apresenta os trabalhos relacionados. A
+Seção 3 descreve as bases e o procedimento experimental. A Seção 4
+apresenta e discute os resultados, e a Seção 5 traz as conclusões.
+
+\section{Fundamentação e Trabalhos Relacionados}
+
+\subsection{K-means}
+
+Dado $k$, o k-means busca os centros $\mu_1,\dots,\mu_k$ que minimizam a
+soma dos quadrados das distâncias de cada ponto ao centro mais próximo
+\cite{macqueen1967}. Como a função objetivo considera apenas distâncias
+euclidianas aos centros, o algoritmo tende a formar grupos convexos,
+aproximadamente esféricos e de tamanhos parecidos
+\cite{jain2010}. A inicialização k-means++ \cite{arthur2007} escolhe
+centros iniciais espalhados e reduz a variação entre execuções.
+
+\subsection{Índice de silhueta}
+
+Para cada ponto $i$, seja $a(i)$ a distância média de $i$ aos demais
+pontos do seu grupo e $b(i)$ a menor distância média de $i$ aos pontos
+de outro grupo. A silhueta do ponto é
+\begin{equation}
+s(i) = \frac{b(i) - a(i)}{\max\{a(i), b(i)\}},
+\end{equation}
+e a silhueta da partição é a média de $s(i)$ sobre todos os pontos
+\cite{rousseeuw1987}. O valor varia de $-1$ a $1$; valores próximos de
+1 indicam pontos bem encaixados no próprio grupo e distantes do vizinho.
+Por usar distâncias entre todos os pares de pontos, seu custo é
+$O(n^2)$.
+
+\subsection{Índice de Davies-Bouldin}
+
+Seja $S_i$ a distância média dos pontos do grupo $i$ ao seu centro e
+$d_{ij}$ a distância entre os centros $i$ e $j$. O índice de
+Davies-Bouldin \cite{davies1979} é
+\begin{equation}
+DB = \frac{1}{k}\sum_{i=1}^{k}\max_{j \neq i}\frac{S_i + S_j}{d_{ij}}.
+\end{equation}
+Para cada grupo considera-se o vizinho mais parecido, e o índice é a
+média desses piores casos. Valores menores são melhores, e o custo é
+$O(nk)$, já que só usa centros.
+
+\subsection{Índice de Calinski-Harabasz}
+
+Sejam $\mathrm{tr}(B_k)$ a dispersão entre grupos (soma ponderada das
+distâncias quadráticas dos centros à média global) e $\mathrm{tr}(W_k)$
+a dispersão dentro dos grupos. O índice de Calinski-Harabasz
+\cite{calinski1974} é
+\begin{equation}
+CH = \frac{\mathrm{tr}(B_k)/(k-1)}{\mathrm{tr}(W_k)/(n-k)},
+\end{equation}
+e valores maiores são melhores. É a razão de variâncias usada na
+análise de variância, com custo $O(nk)$.
+
+\subsection{Índice de Rand Ajustado}
+
+O Índice de Rand Ajustado (ARI) \cite{hubert1985} é um índice externo:
+compara a partição com os rótulos verdadeiros, contando os pares de
+pontos tratados da mesma forma nas duas partições e descontando a
+concordância esperada ao acaso. Vale 1 para concordância perfeita e
+fica próximo de 0 para partições aleatórias. Neste trabalho, o ARI é
+usado apenas como referência para avaliar os índices internos.
+
+\subsection{Trabalhos relacionados}
+
+Milligan e Cooper (1985)\nocite{milligan1985} compararam 30 critérios para determinar o número
+de grupos em dados sintéticos e mostraram que o desempenho varia muito
+entre critérios, com o Calinski-Harabasz entre os melhores para grupos
+bem separados. Halkidi et al. (2001)\nocite{halkidi2001} revisaram técnicas de validação de
+agrupamentos e destacaram que a maioria dos índices internos pressupõe
+grupos compactos e bem separados. Arbelaitz et al. (2013)\nocite{arbelaitz2013} realizaram um
+estudo extenso com 30 índices e diversas bases, concluindo que a
+silhueta, o Davies-Bouldin e o Calinski-Harabasz estão entre os de melhor
+desempenho geral, mas que nenhum índice é superior em todos os
+cenários. Este trabalho reproduz essa comparação em escala reduzida,
+com bases de formato controlado, de modo que cada discordância possa ser
+associada a uma hipótese específica violada e explicada a partir das
+fórmulas dos índices.
+
+\section{Metodologia}
+
+\subsection{Bases de dados}
+
+Foram usadas cinco bases, descritas na Tabela~\ref{tab:bases}. As
+quatro bases sintéticas, em duas dimensões, foram geradas com a
+biblioteca scikit-learn \cite{pedregosa2011} e cada uma representa um
+formato de grupo: (A) grupos compactos e bem separados, o cenário ideal
+para o k-means; (B) grupos alongados, obtidos por uma transformação
+linear de grupos esféricos; (C) grupos desbalanceados, com um grupo
+grande e disperso e dois pequenos e densos; e (D) duas meias-luas
+entrelaçadas, um formato não convexo. A base E é a base real Wine
+\cite{aeberhard1991}, com 13 atributos de análise química de vinhos de
+três cultivares. A Figura~\ref{fig:bases} mostra as bases sintéticas
+com seus grupos verdadeiros. Todas as bases foram padronizadas para
+média zero e desvio padrão um.
+
+\begin{table}[ht]
+  \centering
+  \caption{Bases de dados utilizadas.}
+  \label{tab:bases}
+  \small
+  \begin{tabular}{llccl}
+    \hline
+    Base & Formato & $n$ & Atributos & $k$ real \\ \hline
+    A & Compactos e separados & 1.000 & 2 & 4 \\
+    B & Alongados & 900 & 2 & 3 \\
+    C & Desbalanceados (600, 120, 80) & 800 & 2 & 3 \\
+    D & Não convexos (meias-luas) & 800 & 2 & 2 \\
+    E & Wine, dados reais & 178 & 13 & 3 \\ \hline
+  \end{tabular}
+\end{table}
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figuras-tema11/bases_sinteticas.png}
+  \caption{Bases sintéticas com os grupos verdadeiros (linha superior) e a partição do k-means com o $k$ verdadeiro (linha inferior).}
+  \label{fig:bases}
+\end{figure}
+
+\subsection{Procedimento experimental}
+
+Para cada base, o k-means com inicialização k-means++ foi executado com
+$k$ de 2 a 8 e 30 sementes aleatórias (0 a 29), com uma inicialização por
+execução, totalizando 1.050 execuções. Para cada execução foram
+calculados os três índices internos e o ARI. Os resultados são
+apresentados como médias das 30 repetições; os desvios padrão ficaram
+abaixo de 0,075 para a silhueta em todas as configurações.
+
+O $k$ indicado por cada índice é aquele com o melhor valor médio: maior
+silhueta, menor Davies-Bouldin e maior Calinski-Harabasz. Para medir o
+quanto cada índice acompanha a qualidade real da partição, calculou-se
+a correlação de postos de Spearman \cite{spearman1904} entre o índice e
+o ARI sobre as 210 execuções de cada base, com o sinal do Davies-Bouldin
+invertido para que valores positivos sempre signifiquem concordância.
+Também se mediu o tempo médio de cálculo de cada índice.
+
+\subsection{Experimentos complementares}
+
+Além do experimento principal, cinco experimentos complementares
+investigam questões que a tabela de índices por $k$ não responde
+sozinha.
+
+\textbf{Grau de sobreposição.} A base A foi gerada novamente com os
+mesmos quatro centros e desvio padrão dos grupos variando de 0,5 a 4,0,
+em passos de 0,5. Para cada desvio foram geradas 30 bases com sementes
+diferentes. Em cada uma, o k-means (com 10 inicializações) foi executado
+para $k$ de 2 a 8 e registrou-se se cada índice indicou $k=4$. O
+objetivo é encontrar o ponto em que cada índice deixa de reconhecer os
+quatro grupos à medida que eles se sobrepõem. Os dois centros mais
+próximos estão a 6,55 unidades de distância, e os demais a pelo menos
+10.
+
+\textbf{Diagrama de silhueta.} Para quatro partições (base A com $k=4$,
+base B com $k=3$ e base D com $k=2$ e $k=6$), construiu-se o diagrama
+proposto por Rousseeuw (1987)\nocite{rousseeuw1987}, que mostra o valor $s(i)$ de
+cada ponto, ordenado dentro de cada grupo. O objetivo é verificar que
+informação o diagrama traz além da média.
+
+\textbf{Índices aplicados à resposta correta e a outros algoritmos.} Nas
+bases B e D, em que o k-means falhou, os três índices foram calculados
+sobre cinco partições: os rótulos verdadeiros; o k-means; um modelo de
+mistura gaussiana (GMM) com covariância completa; o agrupamento
+hierárquico com ligação simples; e o DBSCAN \cite{ester1996}, com raio
+de vizinhança de 0,2 (base B) e 0,25 (base D) e 10 vizinhos mínimos.
+Pontos classificados como ruído pelo DBSCAN foram excluídos do cálculo
+dos índices internos. O objetivo é verificar se os índices atribuem o
+melhor valor à partição correta.
+
+\textbf{Silhueta por amostragem.} Para avaliar o custo quadrático da
+silhueta, foram geradas bases com quatro grupos e $n$ de 1.000 a
+40.000 pontos. Em cada uma, comparou-se a silhueta exata com a silhueta
+estimada em amostras aleatórias de 500 a 5.000 pontos, com 30 amostras
+por tamanho, registrando o erro e o tempo de cálculo.
+
+\textbf{Método do cotovelo.} Para comparar os índices com o método mais
+usado na prática \cite{thorndike1953}, calculou-se a inércia (soma dos
+quadrados das distâncias aos centros) do k-means com $k$ de 1 a 8 em
+cada base. Para evitar a escolha visual, o cotovelo foi localizado
+automaticamente pelo critério do algoritmo Kneedle
+\cite{satopaa2011}: com os dois eixos normalizados entre 0 e 1, o
+cotovelo é o ponto da curva mais distante da reta que liga o primeiro
+ao último ponto.
+
+\subsection{Ambiente de execução}
+
+Os experimentos foram implementados em Python 3.11 com scikit-learn
+1.9, NumPy, pandas, SciPy e Matplotlib, em um computador pessoal com
+Windows 11. O experimento principal levou cerca de um minuto, e os
+experimentos complementares, cerca de três minutos. O código e os
+resultados brutos estão disponíveis em
+\url{https://github.com/DevFelipeM/kmeans-indices-internos}.
+
+\section{Resultados e Discussão}
+
+\subsection{Valores dos índices por número de grupos}
+
+A Tabela~\ref{tab:indices} apresenta os valores médios dos três índices
+e do ARI para cada base e cada valor de $k$, com o melhor valor de cada
+coluna em negrito. A Figura~\ref{fig:curvas} mostra as mesmas curvas
+normalizadas entre 0 e 1, em que 1 é sempre o melhor valor, com a faixa
+cinza marcando o $k$ verdadeiro.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figuras-tema11/indices_por_k.png}
+  \caption{Índices normalizados por número de grupos em cada base (1 = melhor valor). A faixa cinza marca o $k$ verdadeiro.}
+  \label{fig:curvas}
+\end{figure}
+
+\begin{table}[p]
+  \centering
+  \caption{Valores médios dos índices por base e por $k$ (30 execuções). Em negrito, o melhor valor de cada índice em cada base.}
+  \label{tab:indices}
+  \footnotesize
+  \begin{tabular}{llcccc}
+    \hline
+    Base & $k$ & Silhueta $\uparrow$ & Davies-Bouldin $\downarrow$ & Calinski-Harabasz $\uparrow$ & ARI $\uparrow$ \\ \hline
+    \multirow{7}{*}{A. Compacta} & 2 & 0,511 & 0,750 & 774,7 & 0,370 \\
+     & 3 & 0,738 & 0,376 & 3480,0 & 0,714 \\
+     & 4 & \textbf{0,798} & \textbf{0,282} & \textbf{10823,1} & \textbf{0,997} \\
+     & 5 & 0,677 & 0,634 & 8931,3 & 0,912 \\
+     & 6 & 0,566 & 0,852 & 7891,6 & 0,824 \\
+     & 7 & 0,492 & 0,950 & 7224,3 & 0,747 \\
+     & 8 & 0,416 & 1,028 & 6922,2 & 0,658 \\
+    \hline
+    \multirow{7}{*}{B. Alongada} & 2 & \textbf{0,617} & \textbf{0,529} & 2214,4 & 0,504 \\
+     & 3 & 0,506 & 0,703 & 2224,3 & \textbf{0,578} \\
+     & 4 & 0,455 & 0,788 & 1991,3 & 0,488 \\
+     & 5 & 0,442 & 0,769 & 2080,9 & 0,450 \\
+     & 6 & 0,470 & 0,702 & 2281,6 & 0,484 \\
+     & 7 & 0,466 & 0,692 & 2254,2 & 0,462 \\
+     & 8 & 0,461 & 0,685 & \textbf{2318,5} & 0,429 \\
+    \hline
+    \multirow{7}{*}{C. Desbalanceada} & 2 & 0,419 & 1,063 & 588,6 & \textbf{0,517} \\
+     & 3 & 0,449 & 0,774 & 709,1 & 0,465 \\
+     & 4 & \textbf{0,459} & \textbf{0,746} & 906,8 & 0,370 \\
+     & 5 & 0,453 & 0,760 & 948,7 & 0,285 \\
+     & 6 & 0,443 & 0,781 & 974,3 & 0,225 \\
+     & 7 & 0,438 & 0,800 & \textbf{987,7} & 0,191 \\
+     & 8 & 0,432 & 0,802 & 981,4 & 0,170 \\
+    \hline
+    \multirow{7}{*}{D. Não convexa} & 2 & \textbf{0,496} & 0,810 & 1117,5 & \textbf{0,469} \\
+     & 3 & 0,439 & 0,898 & 884,4 & 0,387 \\
+     & 4 & 0,437 & 0,926 & 1027,9 & 0,293 \\
+     & 5 & 0,458 & 0,756 & 1089,8 & 0,298 \\
+     & 6 & 0,485 & 0,670 & 1236,5 & 0,311 \\
+     & 7 & 0,487 & 0,670 & 1300,5 & 0,283 \\
+     & 8 & 0,492 & \textbf{0,645} & \textbf{1424,3} & 0,253 \\
+    \hline
+    \multirow{7}{*}{E. Wine (real)} & 2 & 0,261 & 1,507 & 68,1 & 0,391 \\
+     & 3 & \textbf{0,284} & \textbf{1,391} & \textbf{70,8} & \textbf{0,885} \\
+     & 4 & 0,238 & 1,753 & 54,3 & 0,752 \\
+     & 5 & 0,203 & 1,834 & 45,5 & 0,655 \\
+     & 6 & 0,163 & 1,920 & 39,8 & 0,558 \\
+     & 7 & 0,149 & 1,887 & 36,0 & 0,511 \\
+     & 8 & 0,149 & 1,818 & 34,1 & 0,441 \\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Quando os índices concordam}
+
+A Tabela~\ref{tab:escolha} resume o $k$ indicado por cada índice. Nas
+bases A e E, os três índices concordaram e indicaram o $k$ verdadeiro,
+com ARI de 0,997 e 0,885, respectivamente. São os casos em que os grupos
+são aproximadamente esféricos e bem separados, o que corresponde à
+hipótese do k-means e ao cenário favorecido pelos três índices. Nessas bases, os
+índices também tiveram correlação positiva com o ARI
+(Tabela~\ref{tab:spearman}), com destaque para o Calinski-Harabasz na
+base A ($\rho = 0{,}904$).
+
+\begin{table}[ht]
+  \centering
+  \caption{Número de grupos indicado por cada índice e ARI médio obtido com esse $k$.}
+  \label{tab:escolha}
+  \footnotesize
+  \begin{tabular}{lccccc}
+    \hline
+    Base & $k$ real & Silhueta & Davies-Bouldin & Calinski-Harabasz & ARI com $k$ real \\ \hline
+    A. Compacta      & 4 & \textbf{4} (0,997) & \textbf{4} (0,997) & \textbf{4} (0,997) & 0,997 \\
+    B. Alongada      & 3 & 2 (0,504) & 2 (0,504) & 8 (0,429) & 0,578 \\
+    C. Desbalanceada & 3 & 4 (0,370) & 4 (0,370) & 7 (0,191) & 0,465 \\
+    D. Não convexa   & 2 & \textbf{2} (0,469) & 8 (0,253) & 8 (0,253) & 0,469 \\
+    E. Wine (real)   & 3 & \textbf{3} (0,885) & \textbf{3} (0,885) & \textbf{3} (0,885) & 0,885 \\ \hline
+    Acertos          &   & 3 de 5 & 2 de 5 & 2 de 5 & \\ \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[ht]
+  \centering
+  \caption{Correlação de Spearman entre cada índice e o ARI nas 210 execuções de cada base (sinal do Davies-Bouldin invertido).}
+  \label{tab:spearman}
+  \small
+  \begin{tabular}{lccc}
+    \hline
+    Base & Silhueta & Davies-Bouldin & Calinski-Harabasz \\ \hline
+    A. Compacta      & 0,679 & 0,498 & 0,904 \\
+    B. Alongada      & 0,735 & 0,120 & $-$0,152 \\
+    C. Desbalanceada & 0,492 & 0,216 & $-$0,788 \\
+    D. Não convexa   & 0,057 & $-$0,471 & $-$0,568 \\
+    E. Wine (real)   & 0,485 & 0,295 & 0,452 \\ \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Quando os índices discordam e por quê}
+\label{sec:discordam}
+
+Nas bases B, C e D, os índices discordaram entre si e, na maioria dos
+casos, também do $k$ verdadeiro. As fórmulas da Seção 2 explicam cada
+discordância.
+
+\textbf{Calinski-Harabasz e números grandes de grupos.} Nas bases B, C
+e D, o Calinski-Harabasz indicou 7 ou 8 grupos, o limite superior
+testado. Quando os grupos verdadeiros são alongados ou curvos, dividi-los
+em muitos pedaços pequenos reduz muito a dispersão interna
+$\mathrm{tr}(W_k)$, e essa redução supera a penalidade $(k-1)$ do
+numerador. Assim, o índice melhora à medida que o k-means
+particiona as estruturas em segmentos menores, o que explica a correlação negativa com o ARI nessas
+bases ($\rho = -0{,}788$ na base C). O resultado é coerente com
+Milligan e Cooper (1985)\nocite{milligan1985}, que observaram bom desempenho do índice apenas em
+grupos bem separados.
+
+\textbf{Davies-Bouldin e grupos pequenos.} Na base D, o Davies-Bouldin
+também indicou $k=8$. Com muitos grupos, cada pedaço das meias-luas fica
+pequeno e compacto ($S_i$ baixo), e a razão $(S_i+S_j)/d_{ij}$ diminui.
+Na base B, ele concordou com a silhueta em $k=2$: os dois grupos
+alongados mais próximos, quando unidos, formam um grupo largo, mas muito
+distante do terceiro, o que favorece a separação medida pelos centros.
+
+\textbf{Desempenho da silhueta.} A silhueta acertou
+em três das cinco bases e teve correlação positiva com o ARI em todas
+elas. Por comparar cada ponto com o grupo vizinho mais próximo, ela
+penaliza diretamente a divisão de uma estrutura contínua em pedaços
+adjacentes, o que os índices baseados em centros não fazem. Ainda
+assim, falhou nas bases B e C. Na base D, indicou o $k$ correto, mas a
+partição do k-means com $k=2$ divide cada meia-lua ao meio (ARI de 0,469,
+Figura~\ref{fig:bases}). Isso mostra um limite comum aos três índices:
+eles avaliam a partição produzida pelo algoritmo, e não a estrutura
+verdadeira dos dados. A indicação do número correto de grupos,
+portanto, não garante que a partição obtida esteja correta.
+
+\textbf{Base desbalanceada.} Na base C, nenhum índice acertou, mas o
+próprio k-means também falhou: seu melhor ARI ocorre em $k=2$, e não no
+$k$ verdadeiro, porque o algoritmo divide o grupo grande e disperso em
+vez de isolar os dois grupos pequenos (Figura~\ref{fig:bases}). Quando o
+algoritmo não consegue representar os grupos, nenhum índice interno
+corrige isso.
+
+\subsection{Concordância entre os índices e custo computacional}
+
+Medida pela correlação de Spearman entre as curvas médias dos índices,
+a concordância entre silhueta e Davies-Bouldin foi alta em todas as
+bases (de 0,607 a 1,000), enquanto a do Calinski-Harabasz com os outros
+dois foi baixa ou negativa nas bases B e C (entre $-0{,}107$ e 0,607).
+Assim, a silhueta e o Davies-Bouldin tendem a produzir ordenações
+semelhantes de $k$, enquanto o Calinski-Harabasz é o que mais diverge.
+
+Quanto ao custo, o Calinski-Harabasz levou cerca de 0,7~ms por
+cálculo e o Davies-Bouldin cerca de 3~ms, independentemente do tamanho
+da base. A silhueta levou 1,7~ms na base Wine ($n=178$) e 13,4~ms na
+base A ($n=1.000$), crescendo com o quadrado do número de pontos. Em
+bases grandes, a silhueta exata se torna inviável, o que é avaliado
+na Seção~\ref{sec:amostragem}.
+
+\subsection{Sensibilidade à sobreposição entre grupos}
+
+A Figura~\ref{fig:sobreposicao} mostra, à esquerda, a porcentagem das
+30 bases em que cada índice indicou os quatro grupos verdadeiros, em
+função do desvio padrão dos grupos. No centro está o ARI do k-means
+executado com $k=4$, que indica se os quatro grupos ainda podem ser
+recuperados.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figuras-tema11/sobreposicao.png}
+  \caption{Efeito da sobreposição na base A. Esquerda: acerto de $k=4$ por índice em 30 bases. Centro: ARI médio do k-means com $k=4$ (barras indicam o desvio padrão). Direita: exemplos de bases com desvio 1,0, 2,5 e 4,0.}
+  \label{fig:sobreposicao}
+\end{figure}
+
+Com desvio até 1,0, os três índices acertaram em todas as 30 bases. A
+silhueta e o Davies-Bouldin tiveram queda abrupta de acerto entre os desvios
+1,5 e 2,0: com desvio 1,5 o Davies-Bouldin acertou em 86,7\% das bases e
+a silhueta em 100\%, mas com desvio 2,0 ambos acertaram em apenas 3,3\%.
+Em todos os erros, os dois índices indicaram $k=3$, isto é, uniram os
+dois grupos cujos centros estão mais próximos. O Calinski-Harabasz, por
+outro lado, manteve 100\% de acerto até o desvio 3,0 e só então caiu,
+para 56,7\% com desvio 3,5 e 23,3\% com desvio 4,0.
+
+O ARI com $k=4$ mostra que a resposta de $k=3$ da silhueta e do
+Davies-Bouldin é, em parte, prematura: com desvio 2,0 o k-means ainda
+recupera os quatro grupos com ARI de 0,923 ($\pm 0{,}011$), e com
+desvio 3,0 ainda alcança 0,761 ($\pm 0{,}014$). Os dois grupos próximos
+continuam sendo grupos distintos na geração dos dados, mas passam a se
+sobrepor parcialmente, e os índices que penalizam a proximidade entre
+vizinhos (o termo $b(i)$ da silhueta e o denominador $d_{ij}$ do
+Davies-Bouldin) passam a favorecer sua união.
+
+Esse resultado complementa o da Seção~\ref{sec:discordam}. O Calinski-Harabasz, que foi
+o pior índice em grupos alongados e desbalanceados, é o mais robusto
+quando os grupos são esféricos, de mesmo tamanho e apenas se sobrepõem,
+cenário próximo ao dos dados gaussianos em que Milligan e Cooper (1985)\nocite{milligan1985} o
+apontaram entre os melhores de 30 critérios. A silhueta e o
+Davies-Bouldin, por sua vez, mostraram-se conservadores, tendendo a
+indicar menos grupos quando há sobreposição. Nas condições avaliadas,
+nenhum índice foi superior em todos os cenários.
+
+\subsection{Análise do diagrama de silhueta}
+
+A Figura~\ref{fig:diagrama} apresenta os diagramas de silhueta. Cada
+faixa horizontal é um grupo, e cada linha dentro dela é um ponto, com
+comprimento igual ao seu valor $s(i)$. A linha tracejada marca a
+silhueta média da partição.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figuras-tema11/diagrama_silhueta.png}
+  \caption{Diagramas de silhueta do k-means. Cada faixa é um grupo, com os pontos ordenados pelo valor $s(i)$; a linha tracejada indica a média.}
+  \label{fig:diagrama}
+\end{figure}
+
+Na base A, as quatro faixas são quase retangulares: as médias por grupo
+vão de 0,749 a 0,864, nenhum ponto tem silhueta negativa e quase todos
+os pontos estão próximos da média. Esse é o formato típico de uma
+partição que corresponde a grupos bem definidos. Na base B, as faixas
+têm formato afilado, com valores que descem continuamente até perto de
+zero, e o grupo 3 tem média de apenas 0,425 e 0,7\% de pontos negativos,
+o que indica que uma parte de cada grupo está na fronteira com o
+vizinho.
+
+Destaca-se o caso da base D. A partição com $k=2$ tem média de 0,50,
+e a partição com $k=6$, que divide cada meia-lua em três partes, tem
+média de 0,49. Pela média, as duas partições são praticamente
+equivalentes. O diagrama, porém, mostra que nenhuma delas tem um núcleo
+coeso: em todos os grupos os valores se distribuem de forma quase
+uniforme entre 0 e 0,7, sem nenhum ponto acima de 0,72. Esse padrão é
+característico de uma estrutura contínua, sem fronteira natural que o
+k-means possa identificar. A média esconde essa informação,
+enquanto o diagrama a torna visível. Por isso, sempre que a silhueta
+for usada para decidir $k$, recomenda-se inspecionar também o diagrama,
+e não só a média.
+
+\subsection{Índices aplicados à partição verdadeira}
+
+Os experimentos anteriores mediram se os índices escolhem o $k$
+correto. Esta seção verifica se os índices atribuem o melhor valor à
+partição verdadeira. A
+Tabela~\ref{tab:gabarito} mostra os três índices e o ARI para cinco
+partições das bases B e D.
+
+\begin{table}[ht]
+  \centering
+  \caption{Índices internos aplicados aos rótulos verdadeiros e a partições de diferentes algoritmos. Melhor valor de cada índice por base em negrito.}
+  \label{tab:gabarito}
+  \small
+  \begin{tabular}{llcccc}
+    \hline
+    Base & Partição & Silhueta $\uparrow$ & DB $\downarrow$ & CH $\uparrow$ & ARI \\ \hline
+    \multirow{5}{*}{B} & Rótulos verdadeiros & 0,453 & 0,892 & 1.543 & 1,000 \\
+     & K-means ($k=3$) & \textbf{0,508} & \textbf{0,701} & \textbf{2.226} & 0,586 \\
+     & GMM completo ($k=3$) & 0,452 & 0,899 & 1.537 & 0,993 \\
+     & Hierárquico simples ($k=3$) & $-$0,183 & 1,528 & 3 & 0,000 \\
+     & DBSCAN (22 pontos de ruído) & 0,476 & 0,851 & 1.771 & 0,960 \\ \hline
+    \multirow{5}{*}{D} & Rótulos verdadeiros & 0,390 & 1,017 & 702 & 1,000 \\
+     & K-means ($k=2$) & \textbf{0,496} & \textbf{0,810} & \textbf{1.118} & 0,469 \\
+     & GMM completo ($k=2$) & \textbf{0,496} & \textbf{0,810} & 1.116 & 0,489 \\
+     & Hierárquico simples ($k=2$) & 0,390 & 1,017 & 702 & 1,000 \\
+     & DBSCAN (sem ruído) & 0,390 & 1,017 & 702 & 1,000 \\ \hline
+  \end{tabular}
+\end{table}
+
+Nas duas bases avaliadas, os três índices atribuíram ao k-means
+valores melhores do que aos próprios rótulos verdadeiros. Na base
+D, o k-means, com ARI de 0,469, obteve silhueta de 0,496, contra 0,390
+da partição correta; o Davies-Bouldin e o Calinski-Harabasz seguiram a
+mesma ordem. O DBSCAN e o hierárquico com ligação simples, que
+recuperaram as meias-luas integralmente (ARI de 1,000), obtiveram os
+mesmos valores dos rótulos verdadeiros. Na base B, o GMM com
+covariância completa, que modela grupos elípticos e obteve ARI de
+0,993, também foi avaliado pelos índices como inferior ao k-means.
+
+Esse experimento evidencia a principal limitação dos três índices: nas
+bases avaliadas, eles não mediram o quanto a partição está correta, e
+sim o quanto ela se aproxima de grupos compactos e bem separados. Uma
+meia-lua inteira não é compacta, pois suas extremidades estão distantes
+entre si e próximas da outra meia-lua; por isso, a partição correta
+recebe avaliação inferior à do k-means, que divide as meias-luas em
+metades compactas. Em consequência, os índices não são adequados para
+comparar algoritmos com noções diferentes de grupo, como k-means e
+DBSCAN, pois tendem a favorecer o algoritmo cuja noção de grupo coincide
+com a sua. O único caso em que os índices sinalizaram uma partição
+inadequada foi o do hierárquico com ligação simples na base B, que
+produziu um grupo com quase todos os pontos (ARI de 0,000) e recebeu
+silhueta negativa. Os índices, portanto, identificaram a partição
+degenerada, mas não reconheceram as partições corretas de formato não
+esférico.
+
+\subsection{Silhueta estimada por amostragem}
+\label{sec:amostragem}
+
+A Tabela~\ref{tab:amostragem} compara o tempo da silhueta exata com o da
+silhueta estimada em amostras, junto com os tempos do Davies-Bouldin e
+do Calinski-Harabasz calculados sobre a base inteira.
+
+\begin{table}[ht]
+  \centering
+  \caption{Tempo de cálculo (ms) e erro da silhueta estimada por amostragem (30 amostras por tamanho). DP: desvio padrão do erro; Máx.: maior erro absoluto.}
+  \label{tab:amostragem}
+  \footnotesize
+  \begin{tabular}{rrrrcccccc}
+    \hline
+    & \multicolumn{3}{c}{Base inteira} & \multicolumn{3}{c}{Amostra de 1.000} & \multicolumn{2}{c}{Amostra de 5.000} \\
+    $n$ & Silhueta & DB & CH & DP & Máx. & Tempo & DP & Tempo \\ \hline
+    5.000 & 295 & 5,2 & 0,7 & 0,0065 & 0,0151 & 11,0 & -- & -- \\
+    10.000 & 1.064 & 5,8 & 1,6 & 0,0057 & 0,0175 & 11,0 & 0,0021 & 277 \\
+    20.000 & 3.511 & 6,7 & 3,1 & 0,0062 & 0,0135 & 14,3 & 0,0031 & 286 \\
+    40.000 & 14.254 & 8,7 & 3,4 & 0,0077 & 0,0204 & 12,0 & 0,0024 & 279 \\ \hline
+  \end{tabular}
+\end{table}
+
+O tempo da silhueta exata praticamente quadruplicou a cada vez que $n$
+dobrou, passando de 1,1~s com 10.000 pontos para 14,3~s com 40.000,
+como esperado de um custo $O(n^2)$. Extrapolando, uma base de 400.000
+pontos levaria cerca de 24 minutos para cada valor de $k$. O
+Davies-Bouldin e o Calinski-Harabasz, que dependem apenas dos
+centroides, ficaram abaixo de 10~ms em todos os tamanhos.
+
+A estimativa por amostragem reduz esse custo com pequena perda de
+precisão. Com amostras de 1.000 pontos, o erro médio ficou próximo de
+zero em todos os tamanhos (no máximo 0,0033 em módulo), mostrando que a
+estimativa não é enviesada, com desvio padrão abaixo de 0,008 e erro
+máximo de 0,02, enquanto o tempo ficou entre 11 e 14~ms,
+independentemente de $n$. Na base de 40.000 pontos, isso representa um
+cálculo cerca de mil vezes mais rápido. Como as diferenças de silhueta
+entre valores de $k$ vizinhos observadas na Tabela~\ref{tab:indices}
+costumam ser maiores que 0,02, uma amostra de alguns milhares de pontos
+é suficiente para a escolha de $k$.
+
+\subsection{Comparação com o método do cotovelo}
+
+A Figura~\ref{fig:cotovelo} mostra as curvas de inércia, com o cotovelo
+detectado automaticamente marcado por um círculo e o $k$ verdadeiro
+pela faixa cinza.
+
+\begin{figure}[ht]
+  \centering
+  \includegraphics[width=\linewidth]{figuras-tema11/cotovelo.png}
+  \caption{Método do cotovelo: inércia do k-means por $k$. O círculo marca o cotovelo detectado automaticamente e a faixa cinza, o $k$ verdadeiro.}
+  \label{fig:cotovelo}
+\end{figure}
+
+O cotovelo indicou o $k$ verdadeiro em 3 das 5 bases (C, D e E), o
+mesmo número de acertos da silhueta, mas em bases diferentes. Destaca-se
+a base A, em que os três índices acertaram e o
+cotovelo errou: a inércia cai de 259 para 62 entre $k=3$ e $k=4$, e a
+inspeção visual da curva sugere $k=4$, mas o critério
+automático escolheu $k=3$, porque, com os eixos normalizados, a grande
+queda entre $k=1$ e $k=3$ domina a curva. O acerto na base C também deve
+ser relativizado, pois a Tabela~\ref{tab:escolha} mostra que o k-means com
+$k=3$ não recupera os grupos daquela base (ARI de 0,465).
+
+O método do cotovelo tem ainda duas limitações estruturais. Primeiro, a
+inércia sempre diminui com $k$, então toda curva tem algum ponto de
+maior curvatura, mesmo quando os dados não têm grupos; os índices
+internos, ao contrário, têm um máximo ou mínimo que pode não se
+destacar. Segundo, a inércia é o próprio critério que o k-means
+minimiza, e por isso o cotovelo herda as hipóteses do algoritmo,
+assim como o Calinski-Harabasz, que é uma razão construída sobre a
+mesma soma de quadrados. O cotovelo, portanto, não substitui os índices
+e deve ser empregado apenas como critério complementar.
+
+\subsection{Ameaças à validade}
+
+Alguns fatores limitam a generalização dos resultados. Quanto à
+validade externa, quatro das cinco bases são sintéticas e
+bidimensionais, e em alta dimensão as distâncias tendem a se tornar
+semelhantes entre si, o que pode alterar o comportamento dos índices; a
+única base real tem apenas 178 amostras. O resultado de sobreposição
+depende da geometria escolhida: com outro arranjo de centros, o ponto
+de quebra de cada índice seria diferente, embora a ordem entre eles
+deva se manter.
+
+Quanto à validade interna, o experimento principal usou uma única
+inicialização por execução e escolheu $k$ pela média das 30
+repetições, o que reflete o comportamento típico do k-means, mas não o
+de uma execução com várias inicializações; nos experimentos
+complementares usaram-se 10 inicializações. Os parâmetros do DBSCAN
+foram ajustados manualmente conhecendo as bases, o que favorece esse
+algoritmo; isso não compromete a conclusão da
+Tabela~\ref{tab:gabarito}, que diz respeito aos valores atribuídos pelos índices,
+e não ao desempenho do DBSCAN. Por fim, os tempos foram medidos em um
+computador pessoal e devem ser lidos em termos relativos, e a
+correlação de Spearman foi calculada sobre todas as execuções de cada
+base, misturando valores diferentes de $k$, o que mede a utilidade do
+índice para comparar partições em geral, e não apenas para escolher
+$k$.
+
+\subsection{Recomendação de uso conjunto}
+
+Com base nos resultados, propõe-se o seguinte roteiro:
+(i) calcular os três índices para uma faixa de valores de $k$, usando a
+silhueta estimada em uma amostra de alguns milhares de pontos quando a
+base for grande;
+(ii) se os três concordarem, como nas bases A e E, o $k$ indicado é uma
+escolha confiável;
+(iii) se a silhueta e o Davies-Bouldin indicarem um $k$ menor que o
+Calinski-Harabasz, mas as curvas forem suaves e sem crescimento contínuo
+do Calinski-Harabasz, considerar a hipótese de grupos esféricos
+sobrepostos, caso
+em que o Calinski-Harabasz tende a ser o mais correto;
+(iv) se o Calinski-Harabasz crescer continuamente com $k$, interpretar
+sua indicação com cautela e considerar a hipótese de grupos alongados,
+desbalanceados ou não convexos;
+(v) em qualquer discordância, inspecionar o diagrama de silhueta: faixas
+retangulares sugerem grupos bem definidos, e faixas afiladas, sem
+pontos acima de 0,7, indicam que não há fronteiras naturais para o
+k-means;
+(vi) nesse último caso, visualizar os dados e testar algoritmos que não
+dependam de grupos esféricos, como DBSCAN ou modelos de mistura, sem
+usar os índices internos para compará-los com o k-means, pois os índices
+tendem a favorecer o k-means;
+(vii) usar o método do cotovelo, se desejado, apenas como critério
+complementar, e não como critério único.
+
+\section{Conclusão}
+
+Este trabalho comparou a silhueta, o Davies-Bouldin e o
+Calinski-Harabasz em cinco bases com grupos conhecidos, com 1.050
+execuções do k-means no experimento principal e cinco experimentos
+complementares. Os três índices concordaram e indicaram o número
+correto de grupos apenas quando os grupos eram compactos e bem
+separados. Em grupos alongados, desbalanceados e não convexos, a
+silhueta foi o índice mais confiável (3 de 5 acertos e correlação
+positiva com o ARI em todas as bases), enquanto o Calinski-Harabasz
+favoreceu números grandes de grupos e chegou a ter correlação
+fortemente negativa com a qualidade real da partição. Com grupos
+esféricos que apenas se sobrepõem, a situação se inverteu: o
+Calinski-Harabasz reconheceu os quatro grupos até um nível de
+sobreposição duas vezes maior que o suportado pela silhueta e pelo
+Davies-Bouldin, que passaram a fundir os grupos vizinhos.
+
+A principal conclusão é que, nas condições avaliadas, os três índices
+refletiram o quanto a partição se assemelha a grupos compactos e
+separados, e não o quanto ela corresponde à estrutura verdadeira dos
+dados. A evidência mais direta disso é
+que, nas bases alongada e não convexa, os três índices atribuíram ao k-means
+valores melhores do que aos rótulos verdadeiros e às partições corretas
+do DBSCAN e do GMM. Por isso, a discordância entre eles é uma informação
+útil: indica que o formato dos grupos viola as hipóteses do k-means, e o
+diagrama de silhueta ajuda a confirmar esse diagnóstico. Os
+experimentos também mostraram que o custo quadrático da silhueta pode
+ser contornado por amostragem com erro inferior a 0,02 e que o método do
+cotovelo não é uma alternativa mais confiável.
+
+As limitações do trabalho, discutidas na seção de ameaças à validade,
+são o predomínio de bases sintéticas bidimensionais e a dependência do
+experimento de sobreposição da geometria escolhida. Como trabalhos
+futuros, sugere-se incluir bases de alta dimensão e índices baseados em
+densidade, como o DBCV, mais adequados a grupos não convexos e capazes
+de comparar algoritmos com noções diferentes de grupo.
+
+\section*{Declaração de Uso de Inteligência Artificial}
+
+Conforme a Portaria CNPq nº 2.664/2026 e o Art. 12º do Manual de Normas
+de TCC, declara-se o uso da ferramenta de IA generativa Claude
+(Anthropic), modelo Claude Opus 5.5, por meio do Claude Code, nas
+seguintes etapas: (i) geração do código-fonte dos experimentos em
+Python; e (ii) redação de uma versão inicial do texto do artigo a partir
+dos resultados obtidos. Os autores executaram o código, conferiram os
+resultados, revisaram integralmente o texto e assumem total
+responsabilidade pelo conteúdo.
+
+\begin{thebibliography}{99}
+
+\bibitem[Aeberhard e Forina 1991]{aeberhard1991}
+Aeberhard, S. e Forina, M. (1991).
+\newblock Wine [conjunto de dados].
+\newblock UCI Machine Learning Repository. \url{https://doi.org/10.24432/C5PC7J}.
+
+\bibitem[Arbelaitz et al. 2013]{arbelaitz2013}
+Arbelaitz, O., Gurrutxaga, I., Muguerza, J., Pérez, J. M. e Perona, I. (2013).
+\newblock An extensive comparative study of cluster validity indices.
+\newblock \emph{Pattern Recognition}, 46(1):243--256.
+
+\bibitem[Arthur e Vassilvitskii 2007]{arthur2007}
+Arthur, D. e Vassilvitskii, S. (2007).
+\newblock k-means++: the advantages of careful seeding.
+\newblock In \emph{Proceedings of the 18th Annual ACM-SIAM Symposium on Discrete Algorithms}, p. 1027--1035.
+
+\bibitem[Caliński e Harabasz 1974]{calinski1974}
+Caliński, T. e Harabasz, J. (1974).
+\newblock A dendrite method for cluster analysis.
+\newblock \emph{Communications in Statistics}, 3(1):1--27.
+
+\bibitem[Davies e Bouldin 1979]{davies1979}
+Davies, D. L. e Bouldin, D. W. (1979).
+\newblock A cluster separation measure.
+\newblock \emph{IEEE Transactions on Pattern Analysis and Machine Intelligence}, PAMI-1(2):224--227.
+
+\bibitem[Ester et al. 1996]{ester1996}
+Ester, M., Kriegel, H.-P., Sander, J. e Xu, X. (1996).
+\newblock A density-based algorithm for discovering clusters in large spatial databases with noise.
+\newblock In \emph{Proceedings of the Second International Conference on Knowledge Discovery and Data Mining (KDD-96)}, p. 226--231.
+
+\bibitem[Halkidi et al. 2001]{halkidi2001}
+Halkidi, M., Batistakis, Y. e Vazirgiannis, M. (2001).
+\newblock On clustering validation techniques.
+\newblock \emph{Journal of Intelligent Information Systems}, 17(2--3):107--145.
+
+\bibitem[Hubert e Arabie 1985]{hubert1985}
+Hubert, L. e Arabie, P. (1985).
+\newblock Comparing partitions.
+\newblock \emph{Journal of Classification}, 2(1):193--218.
+
+\bibitem[Jain 2010]{jain2010}
+Jain, A. K. (2010).
+\newblock Data clustering: 50 years beyond K-means.
+\newblock \emph{Pattern Recognition Letters}, 31(8):651--666.
+
+\bibitem[MacQueen 1967]{macqueen1967}
+MacQueen, J. (1967).
+\newblock Some methods for classification and analysis of multivariate observations.
+\newblock In \emph{Proceedings of the Fifth Berkeley Symposium on Mathematical Statistics and Probability}, v. 1, p. 281--297.
+
+\bibitem[Milligan e Cooper 1985]{milligan1985}
+Milligan, G. W. e Cooper, M. C. (1985).
+\newblock An examination of procedures for determining the number of clusters in a data set.
+\newblock \emph{Psychometrika}, 50(2):159--179.
+
+\bibitem[Pedregosa et al. 2011]{pedregosa2011}
+Pedregosa, F. et al. (2011).
+\newblock Scikit-learn: machine learning in Python.
+\newblock \emph{Journal of Machine Learning Research}, 12:2825--2830.
+
+\bibitem[Rousseeuw 1987]{rousseeuw1987}
+Rousseeuw, P. J. (1987).
+\newblock Silhouettes: a graphical aid to the interpretation and validation of cluster analysis.
+\newblock \emph{Journal of Computational and Applied Mathematics}, 20:53--65.
+
+\bibitem[Satopaa et al. 2011]{satopaa2011}
+Satopaa, V., Albrecht, J., Irwin, D. e Raghavan, B. (2011).
+\newblock Finding a ``kneedle'' in a haystack: detecting knee points in system behavior.
+\newblock In \emph{31st International Conference on Distributed Computing Systems Workshops}, p. 166--171.
+
+\bibitem[Spearman 1904]{spearman1904}
+Spearman, C. (1904).
+\newblock The proof and measurement of association between two things.
+\newblock \emph{The American Journal of Psychology}, 15(1):72--101.
+
+\bibitem[Thorndike 1953]{thorndike1953}
+Thorndike, R. L. (1953).
+\newblock Who belongs in the family?
+\newblock \emph{Psychometrika}, 18(4):267--276.
+
+\end{thebibliography}
+
+\end{document}
